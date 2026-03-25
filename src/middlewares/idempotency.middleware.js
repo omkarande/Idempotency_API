@@ -23,6 +23,13 @@ export const idempotencyMiddleware = async (req, res, next) => {
     if (cachedData) {
       const parsed = JSON.parse(cachedData);
 
+      if (parsed.status === "processing") {
+        return res.status(409).json({
+          success: false,
+          message: "Request is still processing, try again",
+        });
+      }
+
       if (parsed.hash !== requestHash) {
         return res.status(400).json({
           success: false,
@@ -32,12 +39,23 @@ export const idempotencyMiddleware = async (req, res, next) => {
 
       return res.status(200).json({
         success: true,
-        data: parsed,
+        data: parsed.response,
         message: "Returned from cache",
       });
     }
 
     const lockKey = `lock:${key}`;
+    //const redisKey = `idempotency:${key}`;
+
+    await redis.set(
+      redisKey,
+      JSON.stringify({
+        status: "processing",
+      }),
+      "EX",
+      60 * 5, // 5 min safety
+    );
+
     const lock = await redis.set(lockKey, "locked", "NX", "EX", 10);
 
     if (!lock) {

@@ -34,3 +34,4 @@ build/
 
 # Optional: Docker (we’ll add later)
 .env.docker
+docker-compose.override.yml

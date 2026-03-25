@@ -15,12 +15,15 @@ export const createOrder = async (req, res) => {
       });
     }
 
+    await new Promise((r) => setTimeout(r, 5000));
+
     const order = await createOrderService({ userId, amount });
 
     await redis.set(
       //Save response in redis
       `idempotency:${key}`,
       JSON.stringify({
+        status: "completed",
         hash: req.requestHash,
         response: {
           success: true,
