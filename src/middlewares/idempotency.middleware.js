@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { redis } from "../config/redis.js";
+import { generateHash } from "../utils/hash.js";
 
 export const idempotencyMiddleware = async (req, res, next) => {
   try {
@@ -15,10 +16,19 @@ export const idempotencyMiddleware = async (req, res, next) => {
     }
 
     const redisKey = `idempotency:${key}`;
+    const requestHash = generateHash(req.body);
+
     const cachedData = await redis.get(redisKey); //checking if key already exist
 
     if (cachedData) {
       const parsed = JSON.parse(cachedData);
+
+      if (parsed.hash !== requestHash) {
+        return res.status(400).json({
+          success: false,
+          message: "Request body does not match previous request",
+        });
+      }
 
       return res.status(200).json({
         success: true,
@@ -38,6 +48,8 @@ export const idempotencyMiddleware = async (req, res, next) => {
     }
 
     req.idempotencyKey = key;
+    req.requestHash = requestHash;
+
     next();
   } catch (error) {
     return res.status(500).json({

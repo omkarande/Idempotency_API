@@ -1,5 +1,6 @@
 import { createOrderService } from "../services/order.service.js";
 import { redis } from "../config/redis.js";
+import { response } from "express";
 
 export const createOrder = async (req, res) => {
   const key = req.idempotencyKey;
@@ -19,7 +20,13 @@ export const createOrder = async (req, res) => {
     await redis.set(
       //Save response in redis
       `idempotency:${key}`,
-      JSON.stringify(order),
+      JSON.stringify({
+        hash: req.requestHash,
+        response: {
+          success: true,
+          data: order,
+        },
+      }),
       "EX",
       60 * 60 * 24, // 24 hours
     );
